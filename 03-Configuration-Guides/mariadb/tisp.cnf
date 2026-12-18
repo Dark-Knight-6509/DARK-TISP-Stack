@@ -1,0 +1,86 @@
+# =============================================================================
+# TISP MariaDB 10.11 Configuration
+# AES-256 (file_key_management) encryption at rest + CIS-aligned hardening
+# Mount at: /etc/mysql/conf.d/tisp.cnf
+#
+# The encryption plugin and its key file are loaded from the docker-compose
+# "command" flags (01-Architecture/docker-compose.yml) so that encryption stays
+# active even on hosts where bind-mounted config files are world-writable
+# (MariaDB ignores world-writable option files, e.g. on Docker Desktop).
+# Errors go to stderr so they reach "docker logs" and the Filebeat pipeline.
+# =============================================================================
+
+[mysqld]
+# -- Character set ----------------------------------------------------------
+character-set-server    = utf8mb4
+collation-server        = utf8mb4_unicode_ci
+
+# -- Network ----------------------------------------------------------------
+bind-address            = 0.0.0.0
+skip-name-resolve       = 1
+# Disallow LOAD DATA LOCAL INFILE (CIS MariaDB 2.1.1)
+local-infile            = 0
+# Restrict server-side file I/O to /tmp inside the container
+secure-file-priv        = /tmp
+
+# -- InnoDB AES-256 encryption (plugin loaded via command line) --------------
+innodb_encrypt_tables               = ON
+innodb_encrypt_log                  = ON
+innodb_encrypt_temporary_tables     = ON
+encrypt_tmp_disk_tables             = ON
+encrypt_binlog                      = ON
+innodb_encryption_threads           = 4
+innodb_encryption_rotate_key_age    = 0
+innodb_default_row_format           = DYNAMIC
+
+# -- InnoDB performance -----------------------------------------------------
+innodb_log_file_size                = 128M
+innodb_log_buffer_size              = 16M
+innodb_flush_log_at_trx_commit      = 1
+innodb_flush_method                 = O_DIRECT
+innodb_file_per_table               = 1
+innodb_io_capacity                  = 400
+innodb_read_io_threads              = 4
+innodb_write_io_threads             = 4
+innodb_purge_threads                = 4
+
+# -- Connections & timeouts -------------------------------------------------
+max_connections                     = 150
+max_connect_errors                  = 10
+wait_timeout                        = 600
+interactive_timeout                 = 600
+connect_timeout                     = 15
+net_read_timeout                    = 60
+net_write_timeout                   = 60
+
+# -- Query settings ---------------------------------------------------------
+max_allowed_packet                  = 64M
+sort_buffer_size                    = 4M
+join_buffer_size                    = 4M
+read_buffer_size                    = 1M
+read_rnd_buffer_size                = 4M
+tmp_table_size                      = 128M
+max_heap_table_size                 = 128M
+
+# -- Slow query log (inside the encrypted data volume) ----------------------
+slow_query_log                      = 1
+slow_query_log_file                 = /var/lib/mysql/slow.log
+long_query_time                     = 2
+log_queries_not_using_indexes       = 0
+
+# -- Error log: stderr (collected by Docker / Filebeat) ---------------------
+log_warnings                        = 2
+
+# -- Binary log (encrypted, point-in-time recovery) -------------------------
+log_bin                             = /var/lib/mysql/mysql-bin
+binlog_format                       = ROW
+binlog_row_image                    = FULL
+binlog_expire_logs_seconds          = 604800
+max_binlog_size                     = 100M
+sync_binlog                         = 1
+
+[client]
+default-character-set = utf8mb4
+
+[mysql]
+default-character-set = utf8mb4

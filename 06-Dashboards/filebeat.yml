@@ -1,0 +1,115 @@
+###################### Filebeat Configuration - TISP #######################
+# Version: 8.12.2
+# Purpose: ship Docker container stdout/stderr to Logstash. Parsing (JSON,
+#          grok, key=value audit events) happens once, in Logstash
+#          (03-Configuration-Guides/logstash/pipeline/tisp.conf).
+# Container names are matched exactly so that e.g. tisp-keycloak-db is not
+# treated as Keycloak.
+
+filebeat.config:
+  modules:
+    path: ${path.config}/modules.d/*.yml
+    reload.enabled: false
+
+# -- Docker autodiscover -------------------------------------------------------
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      hints.enabled: false
+      templates:
+        # Nginx gateway: access log lines + multi-line error log entries
+        - condition:
+            equals:
+              docker.container.name: "tisp-nginx"
+          config:
+            - type: container
+              paths:
+                - /var/lib/docker/containers/${data.container.id}/*.log
+              processors:
+                - add_fields:
+                    target: tisp
+                    fields:
+                      service: nginx
+              multiline:
+                pattern: '^\d{4}/\d{2}/\d{2}'
+                negate: true
+                match: after
+
+        # MISP core (nginx + php-fpm + workers inside the container)
+        - condition:
+            equals:
+              docker.container.name: "tisp-misp"
+          config:
+            - type: container
+              paths:
+                - /var/lib/docker/containers/${data.container.id}/*.log
+              processors:
+                - add_fields:
+                    target: tisp
+                    fields:
+                      service: misp
+
+        # JSON-logging services and everything else in the TISP project
+        - condition:
+            and:
+              - contains:
+                  docker.container.name: "tisp-"
+              - not:
+                  equals:
+                    docker.container.name: "tisp-nginx"
+              - not:
+                  equals:
+                    docker.container.name: "tisp-misp"
+              - not:
+                  equals:
+                    docker.container.name: "tisp-filebeat"
+          config:
+            - type: container
+              paths:
+                - /var/lib/docker/containers/${data.container.id}/*.log
+              processors:
+                - add_fields:
+                    target: tisp
+                    fields:
+                      service: "${data.docker.container.name}"
+
+# -- Global processors ---------------------------------------------------------
+processors:
+  - add_docker_metadata: ~
+  - add_fields:
+      target: tisp
+      fields:
+        platform: tisp
+        version: "1.0"
+  - drop_event:
+      when:
+        or:
+          - contains:
+              message: "/nginx-health"
+          - contains:
+              message: "/users/heartbeat"
+          - contains:
+              message: "/health/ready"
+          - regexp:
+              message: "^\\s*$"
+
+# -- Output: Logstash ----------------------------------------------------------
+output.logstash:
+  hosts: ["logstash:5044"]
+  loadbalance: false
+  ttl: 0
+
+# -- Logging --------------------------------------------------------------------
+logging.level: info
+logging.to_files: false
+logging.to_stderr: true
+logging.metrics.enabled: true
+logging.metrics.period: 60s
+
+# -- Queue ----------------------------------------------------------------------
+queue.mem:
+  events: 4096
+  flush.min_events: 512
+  flush.timeout: 5s
+
+monitoring.enabled: false

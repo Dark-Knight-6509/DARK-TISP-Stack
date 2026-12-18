@@ -1,0 +1,5 @@
+requests>=2.31
+cryptography>=42.0
+PyYAML>=6.0
+pymisp>=2.4.190
+python-pptx>=0.6.23

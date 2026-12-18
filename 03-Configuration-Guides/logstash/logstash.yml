@@ -1,0 +1,33 @@
+# =============================================================================
+# Logstash 8.12 – logstash.yml
+# Mount at: /usr/share/logstash/config/logstash.yml
+# =============================================================================
+
+node.name: tisp-logstash
+
+## ── Pipeline settings ────────────────────────────────────────────────────────
+pipeline.id: tisp-main
+pipeline.workers: 2
+pipeline.batch.size: 125
+pipeline.batch.delay: 50
+
+## ── Queue ─────────────────────────────────────────────────────────────────────
+queue.type: persisted
+queue.max_bytes: 1gb
+queue.checkpoint.writes: 1024
+
+## ── Elasticsearch output default settings ────────────────────────────────────
+xpack.monitoring.enabled: false
+
+## ── HTTP API (used for health check) ─────────────────────────────────────────
+api.http.host: "0.0.0.0"
+api.http.port: 9600
+
+## ── Log level ────────────────────────────────────────────────────────────────
+log.level: warn
+log.format: json
+
+## ── Path settings ────────────────────────────────────────────────────────────
+path.config: /usr/share/logstash/pipeline
+path.data: /usr/share/logstash/data
+path.logs: /var/log/logstash

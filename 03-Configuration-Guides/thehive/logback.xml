@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TheHive 5 Logback Configuration
+  Outputs structured JSON to stdout (captured by Filebeat)
+  and plain text to /var/log/thehive/ for local debugging.
+-->
+<configuration>
+
+  <!-- ── Stdout – JSON structured (ingested by Filebeat) ───────────────── -->
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <includeCallerData>false</includeCallerData>
+      <customFields>{"application":"thehive","component":"tisp"}</customFields>
+      <fieldNames>
+        <timestamp>@timestamp</timestamp>
+        <version>[ignore]</version>
+        <levelValue>[ignore]</levelValue>
+      </fieldNames>
+    </encoder>
+  </appender>
+
+  <!-- ── Rolling file – plain text (local debug) ───────────────────────── -->
+  <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>/var/log/thehive/application.log</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <fileNamePattern>/var/log/thehive/application.%d{yyyy-MM-dd}.log.gz</fileNamePattern>
+      <maxHistory>14</maxHistory>
+      <totalSizeCap>500MB</totalSizeCap>
+    </rollingPolicy>
+    <encoder>
+      <pattern>%date{ISO8601} %-5level [%thread] %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- ── Async wrapper to avoid blocking on I/O ────────────────────────── -->
+  <appender name="ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+    <discardingThreshold>0</discardingThreshold>
+    <queueSize>512</queueSize>
+    <appender-ref ref="STDOUT"/>
+  </appender>
+
+  <!-- ── Logger levels ──────────────────────────────────────────────────── -->
+  <logger name="org.thp"              level="INFO"/>
+  <logger name="play"                 level="WARN"/>
+  <logger name="akka"                 level="WARN"/>
+  <logger name="com.gremlin"          level="ERROR"/>
+  <logger name="org.janusgraph"       level="WARN"/>
+  <logger name="org.elasticsearch"    level="WARN"/>
+  <logger name="com.zaxxer.hikari"    level="WARN"/>
+
+  <!-- Audit events at INFO so they reach Elasticsearch -->
+  <logger name="org.thp.scalligraph.auth" level="INFO"/>
+  <logger name="org.thp.thehive.services" level="INFO"/>
+
+  <root level="WARN">
+    <appender-ref ref="ASYNC"/>
+    <appender-ref ref="FILE"/>
+  </root>
+
+</configuration>

@@ -1,0 +1,5 @@
+-r requirements.txt
+# Offline test extras: in-process TAXII 2.1 server for SV-09 and the Flask-based
+# mock APIs used by tests/test_bootstrap_mock.py
+medallion>=3.0.0
+pyflakes>=3.0

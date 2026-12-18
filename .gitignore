@@ -1,0 +1,14 @@
+# Secrets and generated runtime material - never commit
+01-Architecture/.env
+01-Architecture/runtime/
+02-Governance/policy-acceptance.json.tmp
+
+# DARK-TISP local environments and caches
+DARK-TISP/.venv/
+DARK-TISP/.venv-posix/
+DARK-TISP/.cache/
+**/__pycache__/
+*.pyc
+
+# Generated reports (may contain shared intelligence)
+reports/
